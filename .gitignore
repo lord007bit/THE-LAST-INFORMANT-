@@ -1,0 +1,32 @@
+# Godot 4+ specific ignores
+.godot/
+.nomedia
+.godot/export_credentials.cfg
+
+# Mono / .NET build artifacts
+bin/
+obj/
+.mono/
+data_*/
+mono_crash.*.json
+
+# Export & packaged builds
+builds/
+exports/
+*.zip
+*.tar.gz
+*.exe
+*.pck
+*.console.exe
+
+# IDE & OS
+.vscode/
+.idea/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+
+# Logs & temp
+*.log
+tmp/
