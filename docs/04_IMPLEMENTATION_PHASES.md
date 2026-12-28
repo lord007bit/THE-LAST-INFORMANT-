@@ -1,79 +1,72 @@
-# THE LAST INFORMANT — Implementation Phases (8-Phase Roadmap)
+# THE LAST INFORMANT — Implementation Phases (11 Gated Milestones)
 
-**Protocol:** Strict phase-gated execution. **No implementation begins until the user approves this plan.** After each phase completes, work stops immediately with a **Completion Report** (implemented files, test results, screenshots/telemetry, known risks) and awaits explicit authorization before starting the next phase.
+**Protocol:** Strict phase-gated execution. **No implementation begins until the user explicitly approves `Phase 0A`.** Work stops after every single completed milestone with a formal Completion Report (`docs/reports/PHASE_XX_COMPLETION_REPORT.md`) and awaits explicit authorization before proceeding.
 
----
-
-## Phase 1: Foundation, Core Solution & Project Bootstrap
-**Goal:** Establish a clean, compilable Godot 4.8 (.NET 10) C# project with core architecture, minimal addon glue, and automated test harness.
-- Initialize `project.godot`, `TheLastInformant.sln`, `TheLastInformant.csproj` (`net10.0`, Jolt Physics enabled).
-- Implement `src/Core/`: `Bootstrap`, `ServiceLocator`, `EventBus`, `GameClock`, `SaveManager` (atomic JSON).
-- Add core input actions (Keyboard+Mouse + Gamepad maps).
-- Integrate `Dialogue Manager 4`, `Phantom Camera`, `LimboAI`, and `Terrain3D` (version-verified).
-- Create `F3` Debug Telemetry overlay + Settings skeleton (Low / Medium / High presets).
-- **Exit Gate:** Project compiles cleanly (`dotnet build`), boots headless and windowed with zero errors, and core unit tests pass.
+### Mandatory Per-Phase Deliverables (Applies to EVERY Milestone: `0A`, `0B`, `1`–`9`)
+1. **Green GitHub Actions CI run** (`dotnet build -warnaserror`, unit tests, headless boot check, `snake_case` path audit, `ASSET_CONTRACT` validator).
+2. **Downloadable Windows Release `.zip`** built by `.github/workflows/release-win64.yml` (`.exe` + separate `.pck`, **NO Embed PCK**).
+3. **Verification telemetry & screenshots** where headless rendering permits.
+4. **Formal Phase Completion Report** in `docs/reports/PHASE_XX_COMPLETION_REPORT.md` + updated `docs/SYSTEMS/` / `docs/TOOLKITS/` guides.
 
 ---
 
-## Phase 2: World Grid, District 1 Greybox & Streaming Engine
-**Goal:** Build the `8 km × 8 km` world coordinate shell and playable **District 1** (`1.5 km × 1.5 km`, 9 cells of `500 m × 500 m`) with real async cell streaming.
-- Implement `CellStreamer`, `WorldManifest.json`, and ring rules (`R0` full sim / `R1` mid / `R2` HLOD proxy).
-- Block out all 9 District 1 signature locations (`LOC_01`–`LOC_09`) with navigable interiors/streets and colliders.
-- Add `OuterWorld` Terrain3D ring, coastal seawall, highway loops, and distant skyline silhouettes.
-- **Exit Gate:** Seamless traversal across all 9 cells with zero falling-through-floor bugs and bounded streaming frame spikes.
+## Phase 0A — Repository, GitHub Actions CI/CD & Export Proof
+- Set up multi-project C# solution (`src/Toolkits/`, `src/Game/`, `src/Editor/`, `tests/`).
+- Configure `.gitignore` (excluding `.godot/`, `bin/`, `obj/`, `builds/`, `*.zip`, `.godot/export_credentials.cfg`).
+- Commit `export_presets.cfg` (explicitly including `*.json,*.txt,*.csv`; `embed_pck=false`).
+- Add `.github/workflows/ci.yml` and `.github/workflows/release-win64.yml`.
+- Add `docs/CLOUD_BUILD_AND_QA.md` and `scripts/clean_caches.sh` keeping cloud workspace `<= 16 GB`.
+- **Exit Gate:** Green CI on push/PR + downloadable Windows Release `.zip` that boots cleanly to a test window with zero errors.
 
----
+## Phase 0B — Custom C# Core Addon Suite (Game-Agnostic Toolkits)
+Build, document (`docs/TOOLKITS/`), and unit-test our four custom pure-C# addons in isolation **before Phase 1**:
+1. **`CameraDirector`** — priority rig stack, damped blends, 1st/3rd-person, cover, chase, dialogue shot profiles.
+2. **`DialogueRunner`** — JSON schema, condition/mutation hooks, timed choices, subtitle cadence, voice-clip playback, facial-expression triggers.
+3. **`AiCore`** — deterministic HSM + Behavior Tree / Utility runner, typed Blackboard, runtime `F3` debug state inspector.
+4. **Lightweight `#if TOOLS` EditorPlugin utilities** — `RoadSplineHelper`, `CoverEdgeTagger`, `PatrolPathHelper`, `AssetContractValidator` (no heavy GUI node editors).
+- **Exit Gate:** All toolkit unit tests pass in CI + GitHub Actions builds a playable **Toolkit Sandbox** Windows Release demonstrating live camera blends, branching dialogue, and AI state transitions.
 
-## Phase 3: Character Controller, Dual Camera & Cover Movement
-**Goal:** Make moving through District 1 feel grounded, tactile, and responsive on both KBM and Gamepad.
-- Implement `PlayerController` (walk/sprint/crouch/vault), stamina, and cover-snap / corner-peek system.
-- Wire `Phantom Camera` rigs for **Third-Person**, **First-Person**, **Cover**, and **Dialogue** modes.
-- Implement interaction prompt system (`IInteractable`) for doors, pickups, NPCs, vehicles, and safehouse stations.
-- **Exit Gate:** Fluid 1st/3rd-person toggle, wall-collision-free camera, reliable cover snapping, verified on Steam Deck-class target profile.
+## Phase 1 — Core Game Foundation & Save/Boot Loop
+- `Bootstrap`, `ServiceLocator`, `EventBus`, `GameClock`, atomic JSON `SaveManager`, input maps (KBM + Gamepad), settings skeleton (Low/Med/High), `docs/MODDING_AND_CONTENT.md`.
+- **Exit Gate:** Clean boot → main menu → save/load round-trip verified in CI and Win64 release.
 
----
+## Phase 2 — World Grid, District 1 Greybox & `CellStreamer`
+- `8 km × 8 km` world coordinate frame; `CellStreamer` (`500 m × 500 m`, `R0`/`R1`/`R2` rings, `<= 4 ms/frame` time-slice).
+- District 1 (`9` cells, `loc_01`–`loc_09`) greybox with portal sub-scene interior shells (`InteriorPortalManager`).
+- Outer World custom LOD coastline/terrain mesh + `MultiMeshInstance3D` skyline silhouettes. *(Optional `Terrain3D` smoke test only if zero C#/navmesh/export issues.)*
+- **Exit Gate:** Seamless traversal across all 9 cells with bounded streaming spikes and working interior portals.
 
-## Phase 4: Vehicles, Traffic & Dynamic Monsoon Weather
-**Goal:** Deliver drivable wet-road vehicles, ambient city life, and full day/night + monsoon atmosphere.
-- Implement C# Jolt raycast/sphere-cast `VehicleController` with `VehicleProfile` resources (7 archetypes).
-- Implement `WeatherController` (clear → overcast → drizzle → storm), global wetness shader, GPU rain, lightning/thunder, and roof-raycast rain audio occlusion.
-- Add `TrafficSpawner` and `CrowdManager` (density scaled by Low/Med/High preset and weather/time of day).
-- **Exit Gate:** Drivable cars respond noticeably to rain wetness; NPC traffic/pedestrians circulate District 1 cleanly; day/night and weather blend smoothly.
+## Phase 3 — Character Controller, Dual Camera Integration & Cover
+- `PlayerController` (Jolt `CharacterBody3D`), walk/sprint/crouch/vault, cover-snap & peek, `IInteractable`, wrapper rig integration, `CameraDirector` live hookup.
+- **Exit Gate:** Fluid 1st/3rd-person toggle (`<= 0.25 s`), reliable cover snapping, KBM + Gamepad parity.
 
----
+## Phase 4 — Vehicles, Road/Traffic AI & Dynamic Monsoon Weather
+- Jolt-powered `VehicleController` (7 archetypes), `RoadLaneGraph`, `IntersectionController` (lights + crosswalk yielding), obstacle avoidance, Tier 1–3 pursuit corner navigation & stuck/flipped recovery.
+- `WeatherController` (clear → overcast → drizzle → storm), global wetness shader, `WeatherOcclusionVolume` (zero indoor rain/wetness), roof-raycast rain audio occlusion.
+- **Exit Gate:** Measurable wet-road stopping distance increase, clean traffic/intersection behavior, zero indoor rain.
 
-## Phase 5: Undercover Identity, Stealth AI & Investigation Tools
-**Goal:** Build the signature systemic gameplay loop: disguises, witness memory, stealth detection, photography, and wiretapping.
-- Implement `FactionMatrix` (4 factions × Trust/Suspicion/Exposure), `SuspicionEngine`, and `WitnessMemory`.
-- Build `GuardBrain` (LimboAI C# bridge), `VisionCone`, `AcousticSensor`, and `PursuitDirector` (Tiers 1–3).
-- Build `DisguiseComponent` (6 outfit rules) and `ChopShopSystem` (plate swap / respray heat clearing).
-- Build Smartphone OS (`PhoneOS`): Camera evidence capture (framing/distance scoring), Voice Recorder, Map, Reputation, Messages.
-- **Exit Gate:** NPCs react distinctly to disguises, gunfire, and stolen plates; photographed evidence persists into save slots and appears on the Safehouse Evidence Board.
+## Phase 5 — Undercover Identity, Stealth AI & Investigation Tools
+- `FactionMatrix`, `SuspicionEngine`, `WitnessMemory`, `DisguiseComponent` (6 outfits), `ChopShopSystem`.
+- `GuardArchetypes` (built on `AiCore`), `VisionCone`, `AcousticSensor`, `PursuitDirector`.
+- `PhoneOS` (Camera evidence capture, directional Voice Recorder, Map, Reputation, Messages).
+- **Exit Gate:** Disguises, plate swaps, photo evidence, and audio recording work end-to-end and persist across saves.
 
----
+## Phase 6 — Tactical Combat, Dialogue Integration & Safehouse Evidence Board
+- `WeaponSystem` (ballistics, recoil, reload, suppressed vs. loud acoustics), `HealthArmor`, non-lethal takedowns.
+- `DialogueRunner` wired to live `FactionMatrix` / `EvidenceGraph` conditions, facial blendshape triggers, shot-reverse-shot framing, and walk-away interruption handling.
+- Interactive **Safehouse Evidence Board** + 4 skill progression trees (Ghost, Silver Tongue, Analyst, Enforcer).
+- **Exit Gate:** Full stealth-to-combat escalation, live dialogue mutations, and Evidence Board deductions unlock real gameplay advantages.
 
-## Phase 6: Tactical Combat, Dialogue & Evidence Board
-**Goal:** Complete combat loops, branching conversations, and the conspiracy investigation board.
-- Implement `WeaponSystem` (ballistics, recoil, reload, suppressed vs. loud acoustics), `HealthArmor`, non-lethal takedowns, and hit reactions.
-- Wire `DialogueBridge` (Dialogue Manager 4 C# wrapper) with live `FactionMatrix` / `EvidenceGraph` conditions and mutations.
-- Build interactive **Safehouse Evidence Board** (clue nodes + valid deduction edges unlocking mission choices).
-- Implement Skill/Progression unlocks (Ghost, Silver Tongue, Analyst, Enforcer).
-- **Exit Gate:** Full stealth-to-combat escalation works end-to-end; dialogue choices mutate faction trust/suspicion and persist across reload.
+## Phase 7 — Mission Engine & Act I Vertical Slice (`M01`–`M04` + 2 Side Ops)
+- `MissionDirector`, `ObjectiveGraph`, checkpoints, cinematic opening sequence.
+- Fully playable **Act I** (`M01` Operation Monsoon → `M04` Silent Plates) + 2 Side Ops for early end-to-end pacing validation.
+- **Exit Gate:** Act I vertical slice plays smoothly start-to-finish in the Win64 Release build with working checkpoints and save/reload.
 
----
+## Phase 8 — Acts II–V Full Campaign (`M05`–`M20` + Remaining Side Ops + 4 Endings)
+- Author, wire, and verify remaining 16 main missions (`M05`–`M20`), remaining side operations, and `EndingResolver` covering all 4 endings (*The Badge*, *Front Page*, *The New King*, *Burned*).
+- **Exit Gate:** Full Season 1 campaign completable with all 4 endings deterministically reachable.
 
-## Phase 7: Season 1 Campaign (20 Missions + Side Ops + 4 Endings)
-**Goal:** Author, script, and integrate the complete District 1 storyline from the opening ambush to the 4-ending finale.
-- Implement `MissionDirector`, `ObjectiveGraph`, checkpoints, and `EndingResolver`.
-- Author all `.dialogue` scripts, mission data JSONs, surveillance targets, chase triggers, and raid encounters for Missions `M01`–`M20` plus Side Ops.
-- Build Cinematic Opening Sequence, Mission Briefings, and Safehouse story progression hooks.
-- **Exit Gate:** Complete campaign is playable start-to-finish with all 4 endings reachable via genuine player choices and systemic state.
-
----
-
-## Phase 8: Art/Audio Pass, UI Polish, Optimization & Release QA
-**Goal:** Elevate District 1 to production-ready vertical-slice quality across desktop and Steam Deck.
-- Finalize hero PBR assets, signage, lighting bakes/SDFGI tuning, volumetric fog presets, and spatialized audio stems (music, foley, monsoon).
-- Polish Splash, Title Screen, Main Menu, Loading Screens, Pause Menu, Settings (FSR2/scaling, keybinds, subtitles).
-- Run full performance profiling pass on Low/Medium/High baselines, fix bugs, and execute Acceptance Criteria sign-off suite.
-- **Exit Gate:** All measurable criteria in `05_ACCEPTANCE_CRITERIA.md` pass with zero blocker/critical defects.
+## Phase 9 — Final Asset Integration, Audio/Lighting Pass, Optimization & Release QA
+- Swap greybox proxies for final user-supplied PBR assets, animations, voiceover, ambience, and music stems per `docs/ASSET_CONTRACT.md`.
+- Final polish of all menus/UI, lighting/SDFGI tuning, and full performance profiling across Low (`<= 3.5 GB` VRAM), Medium, and High presets.
+- **Exit Gate:** Every acceptance criterion in `docs/05_ACCEPTANCE_CRITERIA.md` passes with zero P0/P1 bugs.
