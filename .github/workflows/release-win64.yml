@@ -1,0 +1,89 @@
+name: Release Windows x64
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag label (e.g. phase-0a-proof)"
+        required: false
+        default: "phase-0a-proof"
+
+env:
+  GODOT_RELEASE: "4.8-stable"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+  DOTNET_NOLOGO: "true"
+
+jobs:
+  export-win64:
+    name: Export Windows Desktop Release (.exe + separate .pck)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Reclaim unused runner disk space (preserve .NET SDK)
+        run: |
+          sudo rm -rf /usr/share/swift /usr/local/lib/android /opt/ghc || true
+          df -h
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Install Godot 4.8 (.NET / Mono) & Export Templates
+        run: |
+          GODOT_ZIP="Godot_v${GODOT_RELEASE}_mono_linux_x86_64.zip"
+          TEMPLATES_TPZ="Godot_v${GODOT_RELEASE}_mono_export_templates.tpz"
+          curl -fsSL -o "/tmp/${GODOT_ZIP}" "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/${GODOT_ZIP}"
+          unzip -q "/tmp/${GODOT_ZIP}" -d /tmp/godot
+          sudo ln -sf "/tmp/godot/Godot_v${GODOT_RELEASE}_mono_linux_x86_64/Godot_v${GODOT_RELEASE}_mono_linux.x86_64" /usr/local/bin/godot
+
+          TEMPLATE_DIR="${HOME}/.local/share/godot/export_templates/${GODOT_RELEASE}.mono"
+          mkdir -p "${TEMPLATE_DIR}"
+          curl -fsSL -o "/tmp/${TEMPLATES_TPZ}" "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/${TEMPLATES_TPZ}"
+          unzip -q "/tmp/${TEMPLATES_TPZ}" -d /tmp/templates
+          mv /tmp/templates/templates/* "${TEMPLATE_DIR}/"
+          rm -rf "/tmp/${GODOT_ZIP}" "/tmp/${TEMPLATES_TPZ}" /tmp/templates
+
+      - name: Build C# solution (ExportRelease, warnings as errors)
+        run: |
+          dotnet restore TheLastInformant.sln
+          dotnet build TheLastInformant.csproj --configuration ExportRelease --no-restore -warnaserror
+
+      - name: Godot headless import
+        run: godot --headless --path . --import --quit
+
+      - name: Export Windows Desktop Release (.exe + separate .pck)
+        run: |
+          mkdir -p builds/win64
+          godot --headless --path . --export-release "Windows Desktop" builds/win64/the_last_informant.exe
+          ls -la builds/win64
+          test -f builds/win64/the_last_informant.exe
+          test -f builds/win64/the_last_informant.pck
+
+      - name: Package Windows Release zip
+        run: |
+          LABEL="${{ github.event.inputs.release_tag || github.ref_name }}"
+          SAFE_LABEL="$(echo "${LABEL}" | tr '/' '-')"
+          ZIP_NAME="the-last-informant-win64-${SAFE_LABEL}.zip"
+          (cd builds/win64 && zip -r "../../${ZIP_NAME}" .)
+          echo "ZIP_NAME=${ZIP_NAME}" >> "$GITHUB_ENV"
+          ls -lh "${ZIP_NAME}"
+
+      - name: Upload Windows Release Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ZIP_NAME }}
+          path: ${{ env.ZIP_NAME }}
+
+      - name: Publish GitHub Release (on git tag push)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.ZIP_NAME }}

@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "arena/**"]
+  pull_request:
+    branches: ["main"]
+
+env:
+  GODOT_VERSION: "4.8"
+  GODOT_RELEASE: "4.8-stable"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+  DOTNET_NOLOGO: "true"
+
+jobs:
+  build-and-test:
+    name: Build, Test, Audit & Headless Boot
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Scoped lowercase snake_case path audit (assets/, scenes/, data/)
+        run: bash scripts/audit_snake_case.sh
+
+      - name: Build Toolkits & Tests (Release, warnings as errors)
+        run: |
+          dotnet restore src/Toolkits/TheLastInformant.Toolkits.csproj
+          dotnet restore tests/TheLastInformant.Tests.csproj
+          dotnet build src/Toolkits/TheLastInformant.Toolkits.csproj --configuration Release --no-restore -warnaserror
+          dotnet build tests/TheLastInformant.Tests.csproj --configuration Release --no-restore -warnaserror
+
+      - name: Run unit tests
+        run: dotnet test tests/TheLastInformant.Tests.csproj --configuration Release --no-build --verbosity normal
+
+      - name: Install Godot 4.8 (.NET / Mono) headless
+        run: |
+          GODOT_ZIP="Godot_v${GODOT_RELEASE}_mono_linux_x86_64.zip"
+          curl -fsSL -o "/tmp/${GODOT_ZIP}" "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/${GODOT_ZIP}"
+          unzip -q "/tmp/${GODOT_ZIP}" -d /tmp/godot
+          sudo ln -sf "/tmp/godot/Godot_v${GODOT_RELEASE}_mono_linux_x86_64/Godot_v${GODOT_RELEASE}_mono_linux.x86_64" /usr/local/bin/godot
+          godot --version
+
+      - name: Build full Godot C# solution (Release, warnings as errors)
+        run: |
+          dotnet restore TheLastInformant.csproj
+          dotnet build TheLastInformant.csproj --configuration Release --no-restore -warnaserror
+
+      - name: Godot headless import (generates .godot cache before boot)
+        run: godot --headless --path . --import --quit
+
+      - name: Godot headless boot check (fail on runtime errors in log)
+        run: |
+          set +e
+          godot --headless --path . --quit-after 3 > boot.log 2>&1
+          EXIT_CODE=$?
+          set -e
+          cat boot.log
+          if [[ "$EXIT_CODE" -ne 0 ]]; then
+            echo "ERROR: Godot exited with non-zero code $EXIT_CODE"
+            exit "$EXIT_CODE"
+          fi
+          if grep -Eq "SCRIPT ERROR|^ERROR:|Unhandled exception" boot.log; then
+            echo "ERROR: Runtime error detected in Godot headless boot log!"
+            exit 1
+          fi
+          echo "OK: Headless boot passed with zero errors."
+
+      - name: Upload boot log artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-headless-boot-log
+          path: boot.log
+          if-no-files-found: ignore
