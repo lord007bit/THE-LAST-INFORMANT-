@@ -47,10 +47,11 @@ jobs:
           sudo ln -sf "/tmp/godot/Godot_v${GODOT_RELEASE}_mono_linux_x86_64/Godot_v${GODOT_RELEASE}_mono_linux.x86_64" /usr/local/bin/godot
           godot --version
 
-      - name: Build full Godot C# solution (Release, warnings as errors)
+      - name: Build full Godot C# solution (Release + Debug for Godot headless boot)
         run: |
           dotnet restore TheLastInformant.csproj
           dotnet build TheLastInformant.csproj --configuration Release --no-restore -warnaserror
+          dotnet build TheLastInformant.csproj --configuration Debug --no-restore -warnaserror
 
       - name: Godot headless import (generates .godot cache before boot)
         run: godot --headless --path . --import --quit
