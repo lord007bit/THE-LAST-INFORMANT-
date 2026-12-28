@@ -1,0 +1,53 @@
+{
+  "id": "sandbox_intro",
+  "start_node_id": "n01_greeting",
+  "nodes": [
+    {
+      "id": "n01_greeting",
+      "speaker_id": "chr_vikram_deshmukh",
+      "text": "Keep your voice down, Arjun. The docks are crawling with Vardhan scouts tonight.",
+      "expression_tag": "expr_tense",
+      "camera_shot": "dialogue_shot_a",
+      "choice_timeout_sec": 8.0,
+      "default_choice_id": "c_stay_quiet",
+      "choices": [
+        {
+          "id": "c_ask_mole",
+          "text": "Who leaked Operation Monsoon?",
+          "next_node_id": "n02_mole",
+          "mutation": "asked_about_mole"
+        },
+        {
+          "id": "c_stay_quiet",
+          "text": "Stay silent and watch the alley.",
+          "next_node_id": "n02_quiet",
+          "mutation": "stayed_alert"
+        }
+      ]
+    },
+    {
+      "id": "n02_mole",
+      "speaker_id": "chr_vikram_deshmukh",
+      "text": "Someone above my pay grade inside Central HQ. Trust no one until dawn.",
+      "expression_tag": "expr_sad",
+      "camera_shot": "dialogue_shot_b",
+      "next_node_id": "n03_end"
+    },
+    {
+      "id": "n02_quiet",
+      "speaker_id": "chr_vikram_deshmukh",
+      "text": "Good instincts. Four years under cover haven't dulled your edge.",
+      "expression_tag": "expr_smirk",
+      "camera_shot": "dialogue_two_shot",
+      "next_node_id": "n03_end"
+    },
+    {
+      "id": "n03_end",
+      "speaker_id": "chr_arjun_rao",
+      "text": "Copy that. Moving out.",
+      "expression_tag": "expr_neutral",
+      "camera_shot": "third_person",
+      "next_node_id": null
+    }
+  ]
+}
